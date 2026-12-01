@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# SHADOWTRACE
+*.db
+*.sqlite3
+*.sqlite
+.env.*
+!.env.example
