@@ -1,18 +1,21 @@
 
-from urllib.parse import urlparse
-
 from .sources import (
     search_public_web,
     domain_check,
-    validate_email
+    validate_email,
 )
 
 
+MAX_RESULTS = 8
+
+
 def make_queries(fields):
+    """Формирует поисковые запросы по введённым данным."""
     queries = []
 
     name = fields.get("name", "").strip()
     username = fields.get("username", "").strip().lstrip("@")
+    email = fields.get("email", "").strip()
     website = fields.get("website", "").strip()
     keywords = fields.get("keywords", "").strip()
 
@@ -21,80 +24,94 @@ def make_queries(fields):
 
     if username:
         queries.append(f'"{username}"')
-        queries.append(f'"@{username}"')
+
+    if email:
+        queries.append(f'"{email}"')
 
     if website:
-        candidate = website if "://" in website else "https://" + website
-        host = urlparse(candidate).hostname
-
-        if host:
-            queries.append(f"site:{host}")
+        queries.append(website)
 
     if keywords:
         queries.append(keywords)
 
-    return list(dict.fromkeys(queries))
+    # Телефон не используется для поиска частных лиц.
+    return queries[:5]
 
 
-def investigate(fields, limit=8):
+def investigate(fields):
+    """Исследование общедоступных цифровых следов."""
     results = []
     seen_urls = set()
-    errors = []
 
     queries = make_queries(fields)
 
     for query in queries:
-        try:
-            found = search_public_web(query, limit)
+        found = search_public_web(
+            query,
+            limit=MAX_RESULTS,
+        )
 
-            for item in found:
-                url = item.get("url", "").strip()
+        for item in found:
+            url = item.get("url", "").strip()
 
-                if not url or url in seen_urls:
-                    continue
+            if not url or url in seen_urls:
+                continue
 
-                seen_urls.add(url)
+            seen_urls.add(url)
 
-                item["matched_query"] = query
-                results.append(item)
+            results.append({
+                "title": item.get("title", "Без названия"),
+                "url": url,
+                "snippet": item.get("snippet", ""),
+                "matched_query": query,
+            })
 
-        except Exception as exc:
-            errors.append(str(exc)[:200])
+            if len(results) >= MAX_RESULTS:
+                break
+
+        if len(results) >= MAX_RESULTS:
+            break
 
     checks = {}
 
-    website = fields.get("website", "").strip()
     email = fields.get("email", "").strip()
-
-    if website:
-        checks["website"] = domain_check(website)
+    website = fields.get("website", "").strip()
 
     if email:
         checks["email"] = validate_email(email)
 
+    if website:
+        checks["website"] = domain_check(website)
+
     return {
         "results": results,
         "checks": checks,
-        "queries": queries,
-        "errors": errors
     }
 
 
 def confidence_note(results):
-    if not results:
-        return "Публичные совпадения не найдены."
+    """Осторожная оценка полноты найденных материалов."""
+    count = len(results)
 
-    domains = set()
+    if count == 0:
+        return (
+            "Публичные совпадения не найдены. "
+            "Это не доказывает отсутствие цифрового следа."
+        )
 
-    for item in results:
-        host = urlparse(item.get("url", "")).hostname
+    if count < 3:
+        return (
+            "Найдено мало источников. "
+            "Требуется дополнительная проверка."
+        )
 
-        if host:
-            domains.add(host.lower().removeprefix("www."))
+    if count < 6:
+        return (
+            "Найдено несколько источников. "
+            "Каждое совпадение требует ручной проверки."
+        )
 
     return (
-        f"Найдено {len(results)} страниц "
-        f"на {len(domains)} доменах. "
-        "Это поисковые совпадения, а не доказательство "
-        "принадлежности профилей одному человеку."
+        "Найдено несколько публичных страниц. "
+        "Автоматическое подтверждение личности не выполняется."
     )
