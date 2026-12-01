@@ -6,8 +6,8 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.context import FSMContext
 from nexora.config import load_config
 from nexora.db import Database
-from nexora.engine import investigate, LABELS
-from nexora.report import build_text, build_html
+from nexora.engine import investigate
+from nexora.report import build_text, build_html, LABELS
 
 cfg = load_config()
 bot = Bot(cfg.bot_token)
