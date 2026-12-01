@@ -1,1 +1,31 @@
+name: SHADOWTRACE Tests
 
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check Python syntax
+        run: |
+          python -m compileall -q bot.py nexora
+
+      - name: Check project imports
+        run: |
+          python -c "from nexora.config import load_config; from nexora.db import Database; from nexora.engine import investigate; from nexora.report import build_text, build_html; print('Imports OK')"
